@@ -1,0 +1,257 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FaceLab | 面部表情科研平台</title>
+<style>
+:root{--bg:#0b1020;--panel:#151d30;--line:#29364d;--blue:#6c9cff;--text:#edf3ff;--muted:#9baac1;--green:#56d6a0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,"Microsoft YaHei",sans-serif}
+header{padding:22px 5%;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:23px;font-weight:700;letter-spacing:1px}
+.logo span{color:var(--blue)}
+.status{font-size:12px;color:var(--green)}
+main{max-width:1250px;margin:30px auto;padding:0 20px}
+h1{font-size:29px;margin-bottom:8px}
+.sub{color:var(--muted);margin-bottom:26px}
+.grid{display:grid;grid-template-columns:1.6fr 1fr;gap:20px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:20px;margin-bottom:18px}
+.panel h2{font-size:17px;margin:0 0 17px}
+.camera{position:relative;background:#050914;border-radius:10px;overflow:hidden;aspect-ratio:16/10;display:flex;align-items:center;justify-content:center}
+video,canvas{position:absolute;width:100%;height:100%;object-fit:contain;transform:scaleX(-1)}
+canvas{pointer-events:none}
+#placeholder{color:var(--muted);text-align:center;padding:20px}
+.controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:15px}
+button{border:1px solid var(--line);border-radius:8px;background:#202e48;color:white;padding:11px 16px;cursor:pointer}
+button.primary{background:#416fe0;border-color:#416fe0}
+button:disabled{opacity:.4;cursor:not-allowed}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.metric{background:#10192b;padding:16px;border-radius:9px}
+.metric small{color:var(--muted)}
+.metric strong{display:block;font-size:23px;margin-top:10px}
+.note{color:var(--muted);font-size:12px;line-height:1.7}
+.bar{height:6px;background:#263650;border-radius:5px;margin-top:12px;overflow:hidden}
+.bar div{height:100%;width:0;background:var(--blue);transition:.2s}
+#preview{max-width:100%;max-height:250px;display:none;border-radius:8px;margin-top:12px}
+footer{padding:25px;text-align:center;color:var(--muted);font-size:12px}
+@media(max-width:750px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">FACE<span>LAB</span> / RESEARCH</div>
+ <div class="status" id="status">● 系统待启动</div>
+</header>
+<main>
+<h1>面部表情科研分析平台</h1>
+<div class="sub">Facial Expression Analysis · Research Edition</div>
+
+<div class="grid">
+<section>
+ <div class="panel">
+  <h2>01 / 实时面部采集</h2>
+  <div class="camera">
+   <video id="video" autoplay muted playsinline></video>
+   <canvas id="canvas"></canvas>
+   <div id="placeholder">摄像头尚未启动<br><br>请点击下方启动按钮</div>
+  </div>
+  <div class="controls">
+   <button class="primary" id="start">启动摄像头</button>
+   <button id="stop" disabled>停止采集</button>
+   <button id="calibrate" disabled>校准眼部基线</button>
+  </div>
+  <p class="note">摄像头数据在当前浏览器中处理。本版本不会自动上传视频。</p>
+ </div>
+ <div class="panel">
+  <h2>02 / 图片研究与背景处理</h2>
+  <input type="file" id="imageInput" accept="image/*">
+  <img id="preview" alt="上传图片预览">
+  <p class="note">支持上传图片预览。背景分割与透明背景导出将在后续模块接入。</p>
+ </div>
+</section>
+
+<aside>
+ <div class="panel">
+  <h2>03 / 面部特征指标</h2>
+  <div class="metrics">
+   <div class="metric"><small>面部检测</small><strong id="face">等待检测</strong></div>
+   <div class="metric"><small>关键点数量</small><strong id="points">0</strong></div>
+   <div class="metric"><small>左眼开合</small><strong id="leftEye">--</strong></div>
+   <div class="metric"><small>右眼开合</small><strong id="rightEye">--</strong></div>
+  </div>
+ </div>
+ <div class="panel">
+  <h2>04 / 个体化眼部校准</h2>
+  <div class="metric">
+   <small>眼部基线状态</small>
+   <strong id="baseline">尚未校准</strong>
+   <div class="bar"><div id="progress"></div></div>
+  </div>
+  <p class="note" id="calibrationInfo">请保持自然表情并正视摄像头，点击校准按钮建立个人眼部参考值。</p>
+ </div>
+ <div class="panel">
+  <h2>05 / 表情分析研究</h2>
+  <div class="metric">
+   <small>当前分析状态</small>
+   <strong id="expression">等待面部数据</strong>
+  </div>
+  <p class="note">当前版本提供面部关键点和眼部几何特征测量，不将几何变化直接等同于真实情绪。后续需要接入经过验证的表情分类模型及 AU 分析模块。</p>
+ </div>
+ <div class="panel">
+  <h2>06 / 科研数据说明</h2>
+  <p class="note">本系统的研究方向包括：</p>
+  <p class="note">• 面部关键点追踪<br>• 眼部运动与个体差异<br>• 面部动作单元（AU）<br>• 表情时序变化<br>• 个体化校准与模型评估<br>• 研究数据导出</p>
+ </div>
+</aside>
+</div>
+</main>
+<footer>FACELAB RESEARCH PLATFORM · DEVELOPMENT EDITION</footer>
+
+<script type="module">
+import {FilesetResolver,FaceLandmarker}
+from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+const $=id=>document.getElementById(id);
+const video=$("video"),canvas=$("canvas"),ctx=canvas.getContext("2d");
+let landmarker=null,stream=null,running=false,baseline=[];
+let lastTime=-1;
+
+async function loadModel(){
+ $("status").textContent="● 正在加载面部模型";
+ const vision=await FilesetResolver.forVisionTasks(
+ "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+ );
+ landmarker=await FaceLandmarker.createFromOptions(vision,{
+  baseOptions:{
+   modelAssetPath:"https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+   delegate:"CPU"
+  },
+  runningMode:"VIDEO",
+  numFaces:1
+ });
+}
+
+$("start").onclick=async()=>{
+ try{
+  $("start").disabled=true;
+  if(!landmarker) await loadModel();
+  stream=await navigator.mediaDevices.getUserMedia({
+   video:{facingMode:"user",width:1280,height:720},
+   audio:false
+  });
+  video.srcObject=stream;
+  await video.play();
+  $("placeholder").style.display="none";
+  running=true;
+  $("stop").disabled=false;
+  $("calibrate").disabled=false;
+  $("status").textContent="● 面部分析运行中";
+  requestAnimationFrame(detect);
+ }catch(e){
+  $("status").textContent="● 启动失败";
+  $("start").disabled=false;
+  alert("启动失败："+e.message+"\n请检查摄像头权限和网络连接。");
+ }
+};
+
+function eyeRatio(p,a,b,c,d){
+ const vertical=Math.hypot(p[a].x-p[b].x,p[a].y-p[b].y);
+ const horizontal=Math.hypot(p[c].x-p[d].x,p[c].y-p[d].y);
+ return vertical/Math.max(horizontal,.0001);
+}
+
+function detect(){
+ if(!running)return;
+ if(video.currentTime!==lastTime){
+  lastTime=video.currentTime;
+  canvas.width=video.videoWidth;
+  canvas.height=video.videoHeight;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const result=landmarker.detectForVideo(video,performance.now());
+  const faces=result.faceLandmarks;
+  if(faces&&faces.length){
+   const p=faces[0];
+   $("face").textContent="已检测";
+   $("points").textContent=p.length;
+   ctx.fillStyle="#55d6ff";
+   for(const point of p){
+    ctx.beginPath();
+    ctx.arc(point.x*canvas.width,point.y*canvas.height,1.1,0,Math.PI*2);
+    ctx.fill();
+   }
+   const left=eyeRatio(p,159,145,33,133);
+   const right=eyeRatio(p,386,374,362,263);
+   $("leftEye").textContent=left.toFixed(3);
+   $("rightEye").textContent=right.toFixed(3);
+   $("expression").textContent="几何特征分析中";
+   if(baseline.length){
+    const avg=baseline.reduce((a,b)=>a+b,0)/baseline.length;
+    const current=(left+right)/2;
+    const change=(current/avg*100).toFixed(0);
+    $("expression").textContent=
+     current<avg*.65?"眼部开合度下降":
+     "眼部开合度 "+change+"%";
+   }
+  }else{
+   $("face").textContent="未检测到";
+   $("points").textContent="0";
+   $("leftEye").textContent="--";
+   $("rightEye").textContent="--";
+   $("expression").textContent="请正对摄像头";
+  }
+ }
+ requestAnimationFrame(detect);
+}
+
+$("calibrate").onclick=()=>{
+ if(!running)return;
+ baseline=[];
+ $("calibrationInfo").textContent="正在校准，请保持自然表情和稳定姿势...";
+ $("progress").style.width="0%";
+ let count=0;
+ const sample=()=>{
+  if(!running)return;
+  const r=landmarker.detectForVideo(video,performance.now());
+  if(r.faceLandmarks?.length){
+   const p=r.faceLandmarks[0];
+   baseline.push((eyeRatio(p,159,145,33,133)+
+                  eyeRatio(p,386,374,362,263))/2);
+   count++;
+   $("progress").style.width=(count/30*100)+"%";
+  }
+  if(count<30){
+   setTimeout(sample,100);
+  }else{
+   const avg=baseline.reduce((a,b)=>a+b,0)/baseline.length;
+   $("baseline").textContent=avg.toFixed(3);
+   $("calibrationInfo").textContent=
+    "校准完成：已采集30次有效眼部测量。该基线仅用于个体内几何比较。";
+  }
+ };
+ sample();
+};
+
+$("stop").onclick=()=>{
+ running=false;
+ if(stream)stream.getTracks().forEach(t=>t.stop());
+ video.srcObject=null;
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ $("placeholder").style.display="block";
+ $("start").disabled=false;
+ $("stop").disabled=true;
+ $("calibrate").disabled=true;
+ $("status").textContent="● 系统已停止";
+};
+
+$("imageInput").onchange=e=>{
+ const file=e.target.files[0];
+ if(!file)return;
+ const url=URL.createObjectURL(file);
+ $("preview").src=url;
+ $("preview").style.display="block";
+};
+</script>
+</body>
+</html>
